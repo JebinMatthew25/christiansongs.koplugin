@@ -1,0 +1,98 @@
+--[[--
+Song layout for the viewer.
+
+    header(song)        small info shown under the title: romanized title, then
+                        "OCS-00176 · JJ 71 · TAC 522 · author"
+    render(song, opts)  the lyrics:
+        opts.script   "orig" (default) | "rom" | "both"   which lines to show
+        opts.repeats  true (default): repeated parts in full; false: a one-line reminder
+        opts.meaning  show "=" meaning lines
+
+Layout: verses are numbered (1. 2. …), the chorus is indented, other parts show their
+label only when they have one (Bridge, Spoken…).
+--]]--
+
+local M = {}
+
+local CHORUS = "      "       -- chorus indent
+local SUB = "  "              -- extra indent for romanized / meaning lines under a line
+local LABELS = { p = "Pre-chorus", b = "Bridge", i = "Intro", e = "Ending" }
+
+-- "Jebathoatta Jeyageethanggal / 71" -> "JJ 71"; "TAC Song Book / 522" -> "TAC 522".
+-- Albums ("… Vol. 3", no number) are left out.
+function M.short_book(b)
+    local name, no = b:match("^(.-)%s+/%s+(%S+)%s*$")
+    if not no then return nil end
+    for w in name:gmatch("%S+") do
+        if w:match("^%u%u+$") then return w .. " " .. no end
+    end
+    local t = {}
+    for w in name:gmatch("%a+") do t[#t + 1] = w:sub(1, 1):upper() end
+    return table.concat(t) .. " " .. no
+end
+
+function M.header(song)
+    local lines = {}
+    if song.title_rom and song.title_rom ~= song.title then lines[#lines + 1] = song.title_rom end
+    local info = { song.id }
+    for _, b in ipairs(song.books or {}) do
+        local s = M.short_book(b)
+        if s then info[#info + 1] = s end
+    end
+    for _, k in ipairs({ "authors", "artists" }) do
+        for _, a in ipairs(song[k] or {}) do info[#info + 1] = (a:gsub(" %(.*$", "")) end
+    end
+    lines[#lines + 1] = table.concat(info, " · ")
+    return table.concat(lines, "\n")
+end
+
+function M.render(song, opts)
+    opts = opts or {}
+    local script = opts.script or "orig"
+    local repeats = opts.repeats ~= false
+    local out = {}
+    local function add(s) out[#out + 1] = s end
+
+    for _, sec in ipairs(song.sections or {}) do
+        local code = sec.n:sub(1, 1)
+        local num = tonumber(sec.n:sub(2)) or 1
+        local vnum = num .. ". "
+        local indent = code == "c" and CHORUS or (code == "v" and string.rep(" ", #vnum) or "")
+        local label = sec.l or LABELS[code]
+        local ls = sec.ls or {}
+        if sec.rc and not repeats then
+            -- a part sung again: one-line reminder
+            local first = ls[1]
+            if first then
+                local t = (script == "rom" and first.r) or first.t
+                local prefix = code == "v" and vnum or indent
+                add(prefix .. t .. " …" .. (sec.x and ("  ×" .. sec.x) or ""))
+                add("")
+            end
+        else
+            if label and code ~= "c" and code ~= "v" then add(label) end
+            for i, l in ipairs(ls) do
+                local main = (script == "rom" and l.r) or l.t
+                local prefix = indent
+                if code == "v" and i == 1 then prefix = vnum end
+                local tail = ""
+                if l.x then tail = tail .. "  ×" .. l.x end
+                if i == 1 and sec.x then tail = tail .. "  (×" .. sec.x .. ")" end
+                add(prefix .. main .. tail)
+                local sub = indent .. SUB
+                if script == "both" and l.r then add(sub .. l.r) end
+                if opts.meaning and l.m then
+                    for _, lang in ipairs(opts.meaning_langs or { "en", "ta" }) do
+                        if l.m[lang] then add(sub .. "= " .. l.m[lang]) end
+                    end
+                end
+            end
+            add("")
+        end
+    end
+    if song.copyright then add("© " .. song.copyright:gsub("^©%s*", "")) end
+    while out[#out] == "" do out[#out] = nil end
+    return table.concat(out, "\n")
+end
+
+return M

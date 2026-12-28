@@ -1,0 +1,20 @@
+name: Release plugin
+on:
+  push: { tags: ['v*'] }
+permissions: { contents: write }
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get install -y fonts-noto-core
+      - name: Package christian-songs-koreader.zip
+        run: |
+          mkdir -p pkg/koreader/plugins/christiansongs.koplugin pkg/koreader/fonts
+          cp *.lua LICENSE pkg/koreader/plugins/christiansongs.koplugin/
+          cp /usr/share/fonts/truetype/noto/NotoSansTamil-Regular.ttf pkg/koreader/fonts/NotoSansTamil-ChristianSongs.ttf
+          cp /usr/share/doc/fonts-noto-core/copyright pkg/koreader/fonts/NotoSansTamil-LICENSE.txt
+          cp README.md pkg/README-christian-songs.md
+          (cd pkg && zip -qr ../christian-songs-koreader.zip .)
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "${GITHUB_REF_NAME}" christian-songs-koreader.zip --title "Christian Songs for KOReader ${GITHUB_REF_NAME}" --generate-notes

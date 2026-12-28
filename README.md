@@ -1,0 +1,59 @@
+# Christian Songs for KOReader
+
+Search and read [Open Christian Songs](https://github.com/JebinMatthew25/open-christian-songs)
+offline on an e-reader with KOReader (Kindle, Kobo, PocketBook, Android).
+Type a title, any line, an author or a book number, in Tamil script or English letters:
+`yesuvin naamam`, `இயேசுவின் நாமமே`, `JJ 123`, `OCS-00176`.
+
+## Install
+
+1. Download `christian-songs-koreader.zip` from the latest release of this repo.
+2. Connect the e-reader by USB and unzip it into the drive's top folder. It adds:
+   - `koreader/plugins/christiansongs.koplugin/` — the plugin
+   - `koreader/fonts/NotoSansTamil-ChristianSongs.ttf` — a Tamil font
+   Check they land inside the `koreader` folder KOReader already uses (next to
+   `reader.lua`), not in a new folder named after the zip.
+3. Restart KOReader. Turn on the font once: **Settings → Device → Additional UI fallback
+   fonts → Noto Sans Tamil**, and restart again.
+4. Open **Search (magnifier) → Christian Songs → Update songs** (needs Wi-Fi).
+
+**No Wi-Fi?** Download `songs.zip` from the
+[latest songs release](https://github.com/JebinMatthew25/open-christian-songs/releases/latest)
+and copy it to `koreader/christiansongs/songs.zip`. The plugin picks it up on first use.
+
+**Kindle and the font:** KOReader on Kindle ignores any font file named exactly
+`NotoSansTamil-Regular.ttf` (the Kindle's own system font has that name). Keep the
+bundled file's name. Without the font Tamil still shows, in an older letter style.
+
+## Use
+
+- **Search songs**: title, first line, chorus, any line, then author. Spelling
+  differences are ignored (`yesu` = `yaesu` = `iyesu`).
+- **Book numbers**: `123`, `JJ 123` (book initials or the start of its name), `OCS-00176`.
+- **A song** shows its romanized title, song id, book numbers and author in small text
+  under the title. Verses are numbered; the chorus is indented.
+- **Buttons**: **Save** (favourite) · **தமிழ் / Aa / தமிழ் + Aa** (Tamil script, English
+  letters, or both; tap to switch) · **Repeats on/off** (off shows a repeated chorus as one
+  line, for songs you know) · **Close**. Font size: the menu icon at the top left.
+- **Favourites**, **Recently viewed** and **Update songs** are in the Christian Songs menu.
+
+Songs are stored in `koreader/christiansongs/`; the plugin folder holds only code.
+
+## Development
+
+```
+luajit tests/run.lua path/to/songs.json      # needs lua-cjson
+```
+
+Get `songs.json` from open-christian-songs (`python -m tools.export dist/songs.json`) or
+from `songs.zip` in its latest release.
+
+| File | |
+|---|---|
+| `main.lua` | menus, search box, song viewer, update |
+| `christiansongs_store.lua` | builds the local store from songs.json |
+| `christiansongs_search.lua` | search and ranking |
+| `christiansongs_keys.lua` | search keys for queries (same steps as the collection's tools) |
+| `christiansongs_render.lua` | song text layout |
+
+Code: MIT (`LICENSE`). Noto Sans Tamil: SIL Open Font License 1.1.

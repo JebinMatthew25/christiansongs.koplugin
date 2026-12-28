@@ -1,0 +1,11 @@
+name: Test
+on: [pull_request, push]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get install -y luajit lua-cjson
+      - name: Get the latest songs
+        run: curl -sSL -o songs.zip https://github.com/JebinMatthew25/open-christian-songs/releases/latest/download/songs.zip && unzip -o songs.zip
+      - run: luajit tests/run.lua songs.json
