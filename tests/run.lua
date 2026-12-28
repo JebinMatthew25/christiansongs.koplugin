@@ -9,6 +9,7 @@ unzip songs.zip from its latest release).
    on every title and lyric line, so queries and songs are keyed the same way.
 3. Sample searches find the expected song first.
 4. Every song renders.
+5. Links between songs (translation_of, variant_of) show on both songs.
 --]]
 
 local here = arg[0]:match("^(.*)/tests/[^/]*$") or "."
@@ -81,6 +82,22 @@ for _, e in ipairs(index) do
     if not ok then fail("render", e.id, e2) end
 end
 print(#index .. " songs rendered (3 scripts x repeats on/off)")
+
+-- 5. links between songs (translation_of / variant_of, shown both ways)
+local linked = 0
+for _, s in ipairs(data.songs) do
+    local target = s.translation_of or s.variant_of
+    if target then
+        linked = linked + 1
+        local other = dofile(dir .. "/songs/" .. target .. ".lua")
+        local back = false
+        for _, r in ipairs(other.related or {}) do if r.id == s.id then back = true end end
+        if not back then fail("link back", target, "->", s.id) end
+        local mine = dofile(dir .. "/songs/" .. s.id .. ".lua")
+        if not (mine.related and #mine.related > 0) then fail("link", s.id) end
+    end
+end
+print(linked .. " linked songs, links work both ways")
 
 os.execute("rm -rf '" .. dir .. "'")
 print(failures == 0 and "all tests passed" or (failures .. " failures"))

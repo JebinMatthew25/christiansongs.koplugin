@@ -92,6 +92,9 @@ end
 function ChristianSongs:load()
     if self.searcher then return true end
     local ok, manifest = pcall(dofile, self.dir .. "/store/manifest.lua")
+    if ok and (manifest.store_version or 1) < SongStore.STORE_VERSION and self:hasFile(self.dir .. "/songs.zip") then
+        ok = false -- built by an older plugin: rebuild from songs.zip
+    end
     if not ok then
         if self:hasFile(self.dir .. "/songs.zip") then
             return self:importZip(function() self:load() end)
@@ -484,6 +487,7 @@ function ChristianSongs:showSong(id)
     local script = has_rom and self:opt("script", "orig") or "orig"
     local repeats = self:opt("repeats", true)
     local is_fav = self.settings.favourites[id] ~= nil
+    local viewer_ref = {}
     local function reopen()
         self:saveSettings()
         UIManager:close(self.viewer)
@@ -516,6 +520,13 @@ function ChristianSongs:showSong(id)
             end,
         })
     end
+    if song.related then
+        table.insert(buttons, {
+            id = "related",
+            text = _("Other versions"),
+            callback = function() self:showRelated(song, viewer_ref) end,
+        })
+    end
     if has_repeat then
         table.insert(buttons, {
             id = "repeats",
@@ -543,8 +554,45 @@ function ChristianSongs:showSong(id)
         alignment = "left",
         buttons_table = { buttons },
     }
+    viewer_ref.viewer = viewer
     self.viewer = viewer
     UIManager:show(viewer)
+end
+
+local LANG_NAMES = { ta = "தமிழ்", en = "English" }
+local KIND_NAMES = { original = _("Original"), translation = _("Translation"), variant = _("Another version") }
+
+-- The songs this one is linked to (its original, translations, other versions).
+function ChristianSongs:showRelated(song, viewer_ref)
+    if not self:load() then return end
+    local items, menu = {}, nil
+    for _, r in ipairs(song.related or {}) do
+        local e = self.by_id[r.id]
+        if e then
+            local lang = LANG_NAMES[e.lg or ""] or e.lg or ""
+            items[#items + 1] = {
+                text = T("%1 · %2", KIND_NAMES[r.k] or r.k, (e.r and e.r ~= e.t) and (e.t .. " · " .. e.r) or e.t),
+                mandatory = lang,
+                callback = function()
+                    UIManager:close(menu)
+                    if viewer_ref.viewer then UIManager:close(viewer_ref.viewer) end
+                    self:showSong(r.id)
+                end,
+            }
+        end
+    end
+    if #items == 0 then return end
+    menu = Menu:new{
+        title = _("Other versions"),
+        item_table = items,
+        is_borderless = true,
+        is_popout = false,
+        covers_fullscreen = true,
+        width = Screen:getWidth(),
+        height = Screen:getHeight(),
+        single_line = true,
+    }
+    UIManager:show(menu)
 end
 
 function ChristianSongs:showAbout()

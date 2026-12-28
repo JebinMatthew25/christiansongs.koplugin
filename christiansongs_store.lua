@@ -13,6 +13,8 @@ Only plain Lua: the caller decodes the JSON (rapidjson in KOReader) and passes a
 local M = {}
 
 M.SUPPORTED_EXPORT = 1
+-- Bump when the store layout changes: the plugin then rebuilds the store from songs.zip.
+M.STORE_VERSION = 2
 
 -- Lua value -> Lua source
 local function ser(v, out)
@@ -83,7 +85,7 @@ function M.song_file(s)
         id = s.id, title = s.title, title_rom = s.title_rom, aka = list(s.aka), lang = list(s.lang),
         authors = list(s.authors), translators = list(s.translators), artists = list(s.artists),
         books = list(s.books), tune = s.tune, scripture = list(s.scripture), copyright = s.copyright,
-        sections = sections,
+        sections = sections, related = s.related,
     }
 end
 
@@ -107,7 +109,7 @@ function M.index_entry(s)
         for _, a in ipairs(s[field] or {}) do people[#people + 1] = (a:gsub(" %(.*$", "")) end
     end
     return {
-        id = s.id, t = s.title, r = s.title_rom, b = list(s.books),
+        id = s.id, t = s.title, r = s.title_rom, b = list(s.books), lg = s.lang and s.lang[1] or nil,
         kt = table.concat(k.title or {}, " | "),
         kf = k.first or "", kc = k.chorus or "",
         kl = table.concat(lines, " | "),
@@ -122,6 +124,36 @@ local function write(path, text)
     if not f then return nil, err end
     f:write(text); f:close()
     return true
+end
+
+--[[ Links between songs, both ways: s.related = { {id=, k=}, ... } with k one of
+     "original" (this song is its translation), "translation", "variant".
+     Translations of the same original are also "translation" of each other. --]]
+function M.link(songs)
+    local by_id, rel = {}, {}
+    for _, s in ipairs(songs) do by_id[s.id] = s; rel[s.id] = {} end
+    local function add(a, b, k)
+        if a == b or not (rel[a] and by_id[b]) then return end
+        for _, r in ipairs(rel[a]) do if r.id == b then return end end
+        rel[a][#rel[a] + 1] = { id = b, k = k }
+    end
+    local translations = {}
+    for _, s in ipairs(songs) do
+        local o = s.translation_of
+        if o and by_id[o] then
+            add(s.id, o, "original"); add(o, s.id, "translation")
+            translations[o] = translations[o] or {}
+            table.insert(translations[o], s.id)
+        end
+        local v = s.variant_of
+        if v and by_id[v] then add(s.id, v, "variant"); add(v, s.id, "variant") end
+    end
+    for _, ids in pairs(translations) do
+        for _, a in ipairs(ids) do
+            for _, b in ipairs(ids) do add(a, b, "translation") end
+        end
+    end
+    for _, s in ipairs(songs) do s.related = #rel[s.id] > 0 and rel[s.id] or nil end
 end
 
 -- rules.lua from search_rules.ta
@@ -146,6 +178,7 @@ function M.build(data, dir, mkdir)
     local rules = data.search_rules and data.search_rules.ta
     if not rules then return nil, "export has no search rules" end
     mkdir(dir .. "/songs")
+    M.link(data.songs or {})
     local index = {}
     for _, s in ipairs(data.songs or {}) do
         local ok, err = write(dir .. "/songs/" .. s.id .. ".lua", "return " .. M.serialize(M.song_file(s)) .. "\n")
@@ -159,6 +192,7 @@ function M.build(data, dir, mkdir)
     write(dir .. "/rules.lua", "return " .. M.serialize(rules_table(rules)) .. "\n")
     write(dir .. "/manifest.lua", "return " .. M.serialize({
         export_version = data.export_version, spec = data.spec, songs = #index, built = data.built,
+        store_version = M.STORE_VERSION,
     }) .. "\n")
     return #index
 end

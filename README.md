@@ -41,7 +41,9 @@ bundled file's name. Without the font Tamil still shows, in an older letter styl
   under the title. Verses are numbered; the chorus is indented.
 - **Buttons**: **Save** (favourite) · **தமிழ் / Aa / தமிழ் + Aa** (Tamil script, English
   letters, or both; tap to switch) · **Repeats on/off** (off: a chorus sung again becomes
-  "(chorus)" at the end of the line before it, for songs you know) · **Close**. Font size: the menu icon at the top left.
+  "(chorus)" at the end of the line before it, for songs you know) · **Other versions** (when a song has them: its English original,
+  its Tamil translation, or another wording; tap one to open it) · **Close**.
+  Font size: the menu icon at the top left.
 - **Favourites** and **Recently viewed** are in the Christian Songs menu.
 - **Check for updates** downloads new songs when there are any, and offers a newer
   version of the plugin, which installs itself (restart KOReader afterwards).
