@@ -15,11 +15,18 @@ Type a title, any line, an author or a book number, in Tamil script or English l
    `reader.lua`), not in a new folder named after the zip.
 3. Restart KOReader. Turn on the font once: **Settings → Device → Additional UI fallback
    fonts → Noto Sans Tamil**, and restart again.
-4. Open **Search (magnifier) → Christian Songs → Update songs** (needs Wi-Fi).
+4. Open **Search (magnifier) → Christian Songs → Check for updates** (needs Wi-Fi) to
+   download the songs.
 
 **No Wi-Fi?** Download `songs.zip` from the
 [latest songs release](https://github.com/JebinMatthew25/open-christian-songs/releases/latest)
 and copy it to `koreader/christiansongs/songs.zip`. The plugin picks it up on first use.
+
+**Android:** install KOReader from [F-Droid](https://f-droid.org/en/packages/org.koreader.launcher.fdroid/)
+or [KOReader's releases](https://github.com/koreader/koreader/releases), copy
+`christiansongs.koplugin` into `koreader/plugins/` on the phone's internal storage, and
+restart KOReader. Android has Tamil fonts already: enable one under **Additional UI
+fallback fonts** instead of copying the bundled font.
 
 **Kindle and the font:** KOReader on Kindle ignores any font file named exactly
 `NotoSansTamil-Regular.ttf` (the Kindle's own system font has that name). Keep the
@@ -33,9 +40,12 @@ bundled file's name. Without the font Tamil still shows, in an older letter styl
 - **A song** shows its romanized title, song id, book numbers and author in small text
   under the title. Verses are numbered; the chorus is indented.
 - **Buttons**: **Save** (favourite) · **தமிழ் / Aa / தமிழ் + Aa** (Tamil script, English
-  letters, or both; tap to switch) · **Repeats on/off** (off shows a repeated chorus as one
-  line, for songs you know) · **Close**. Font size: the menu icon at the top left.
-- **Favourites**, **Recently viewed** and **Update songs** are in the Christian Songs menu.
+  letters, or both; tap to switch) · **Repeats on/off** (off: a chorus sung again becomes
+  "(chorus)" at the end of the line before it, for songs you know) · **Close**. Font size: the menu icon at the top left.
+- **Favourites** and **Recently viewed** are in the Christian Songs menu.
+- **Check for updates** downloads new songs when there are any, and offers a newer
+  version of the plugin, which installs itself (restart KOReader afterwards).
+  Favourites and settings are kept.
 
 Songs are stored in `koreader/christiansongs/`; the plugin folder holds only code.
 

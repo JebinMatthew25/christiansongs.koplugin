@@ -5,7 +5,9 @@ Song layout for the viewer.
                         "OCS-00176 · JJ 71 · TAC 522 · author"
     render(song, opts)  the lyrics:
         opts.script   "orig" (default) | "rom" | "both"   which lines to show
-        opts.repeats  true (default): repeated parts in full; false: a one-line reminder
+        opts.repeats  true (default): repeated parts in full; false: the chorus sung again
+                      becomes "(chorus)" at the end of the line before it, other
+                      repeated parts a one-line reminder
         opts.meaning  show "=" meaning lines
 
 Layout: verses are numbered (1. 2. …), the chorus is indented, other parts show their
@@ -16,6 +18,7 @@ local M = {}
 
 local CHORUS = "      "       -- chorus indent
 local SUB = "  "              -- extra indent for romanized / meaning lines under a line
+local CHORUS_MARK = "  (chorus)"  -- with repeats off, added where the chorus is sung again
 local LABELS = { p = "Pre-chorus", b = "Bridge", i = "Intro", e = "Ending" }
 
 -- "Jebathoatta Jeyageethanggal / 71" -> "JJ 71"; "TAC Song Book / 522" -> "TAC 522".
@@ -58,10 +61,17 @@ function M.render(song, opts)
         local num = tonumber(sec.n:sub(2)) or 1
         local vnum = num .. ". "
         local indent = code == "c" and CHORUS or (code == "v" and string.rep(" ", #vnum) or "")
+        if code == "o" and not sec.l then indent = "   " end  -- unlabeled part: usually the rest of a verse
         local label = sec.l or LABELS[code]
         local ls = sec.ls or {}
-        if sec.rc and not repeats then
-            -- a part sung again: one-line reminder
+        if sec.rc and not repeats and code == "c" and #out > 0 and out[#out] == "" then
+            -- the chorus again: mark the end of the part before it instead of a new line
+            local last = #out - 1
+            if out[last] and not out[last]:find(CHORUS_MARK, 1, true) then
+                out[last] = out[last] .. CHORUS_MARK .. (sec.x and ("  ×" .. sec.x) or "")
+            end
+        elseif sec.rc and not repeats then
+            -- any other part sung again: one-line reminder
             local first = ls[1]
             if first then
                 local t = (script == "rom" and first.r) or first.t

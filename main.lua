@@ -2,7 +2,7 @@
 Christian Songs: search and read Open Christian Songs offline.
 
 Menu: Search (magnifier) > Christian Songs.
-Songs: koreader/christiansongs/ — songs.zip (downloaded by "Update songs", or copied there by
+Songs: koreader/christiansongs/ — songs.zip (downloaded by "Check for updates", or copied there by
 hand) is unpacked into store/, which christiansongs_store.lua builds from songs.json.
 
 @module koplugin.ChristianSongs
@@ -48,7 +48,10 @@ local SCRIPTS = { "orig", "rom", "both" }   -- the script button cycles through 
 
 local SETTINGS_KEY = "christiansongs"
 local MAX_RECENT = 30
-local SONGS_URL = "https://github.com/JebinMatthew25/open-christian-songs/releases/latest/download/songs.zip"
+local SONGS_REPO = "JebinMatthew25/open-christian-songs"
+local PLUGIN_REPO = "JebinMatthew25/open-christian-songs-koreader"
+local SONGS_URL = "https://github.com/" .. SONGS_REPO .. "/releases/latest/download/songs.zip"
+local GITHUB_API = "https://api.github.com/repos/"
 
 local ChristianSongs = WidgetContainer:extend{
     name = "christiansongs",
@@ -95,7 +98,7 @@ function ChristianSongs:load()
         end
         UIManager:show(InfoMessage:new{ text = T(_([[No songs yet.
 
-Use Christian Songs → Update songs (needs Wi-Fi), or copy songs.zip from
+Use Christian Songs → Check for updates (needs Wi-Fi), or copy songs.zip from
 %1
 into koreader/christiansongs/ on this device.]]), SONGS_URL) })
         return false
@@ -104,7 +107,7 @@ into koreader/christiansongs/ on this device.]]), SONGS_URL) })
     local ok_i, index = pcall(dofile, self.dir .. "/store/index.lua")
     if not (ok_r and ok_i) then
         logger.warn("christiansongs: cannot load store", rules, index)
-        UIManager:show(InfoMessage:new{ text = _("The songs could not be loaded. Try Update songs.") })
+        UIManager:show(InfoMessage:new{ text = _("The songs could not be loaded. Try Check for updates.") })
         return false
     end
     self.manifest = manifest
@@ -168,35 +171,158 @@ function ChristianSongs:importZip(done)
     return true
 end
 
-function ChristianSongs:updateSongs()
+-- ---------------------------------------------------------------- updates
+
+function ChristianSongs:pluginVersion()
+    local ok, meta = pcall(dofile, self.path .. "/_meta.lua")
+    return ok and meta.version or "0"
+end
+
+-- "v1.10.2" -> {1, 10, 2}; true when a is newer than b
+local function newer(a, b)
+    local function parts(v)
+        local t = {}
+        for n in tostring(v):gmatch("%d+") do t[#t + 1] = tonumber(n) end
+        return t
+    end
+    local x, y = parts(a), parts(b)
+    for i = 1, math.max(#x, #y) do
+        if (x[i] or 0) ~= (y[i] or 0) then return (x[i] or 0) > (y[i] or 0) end
+    end
+    return false
+end
+ChristianSongs.newer = newer
+
+-- GET url into a file (sink_path) or a string. Returns body-or-true, or nil, error.
+function ChristianSongs:httpGet(url, sink_path)
+    local http = require("socket.http")
+    local ltn12 = require("ltn12")
+    local socket = require("socket")
+    local socketutil = require("socketutil")
+    local chunks = {}
+    local sink = sink_path and ltn12.sink.file(io.open(sink_path, "wb")) or ltn12.sink.table(chunks)
+    socketutil:set_timeout(socketutil.FILE_BLOCK_TIMEOUT, socketutil.FILE_TOTAL_TIMEOUT)
+    local code, _headers, status = socket.skip(1, http.request{
+        url = url,
+        headers = { ["Accept-Encoding"] = "identity", ["Accept"] = "application/vnd.github+json" },
+        sink = sink,
+    })
+    socketutil:reset_timeout()
+    if code ~= 200 then return nil, tostring(status or code) end
+    return sink_path and true or table.concat(chunks)
+end
+
+-- latest GitHub release of a repo: { tag = "v1.1", assets = { [name] = url } }
+function ChristianSongs:latestRelease(repo)
+    local body, err = self:httpGet((self.settings.api_base or GITHUB_API) .. repo .. "/releases/latest")
+    if not body then return nil, err end
+    local ok, data = pcall(require("rapidjson").decode, body)
+    if not ok or type(data) ~= "table" or not data.tag_name then return nil, "unexpected reply" end
+    local assets = {}
+    for _, a in ipairs(data.assets or {}) do assets[a.name] = a.browser_download_url end
+    return { tag = data.tag_name, assets = assets }
+end
+
+function ChristianSongs:checkForUpdates()
     local NetworkMgr = require("ui/network/manager")
     NetworkMgr:runWhenOnline(function()
-        local http = require("socket.http")
-        local ltn12 = require("ltn12")
-        local socket = require("socket")
-        local socketutil = require("socketutil")
         local lfs = require("libs/libkoreader-lfs")
         lfs.mkdir(self.dir)
-        local msg = InfoMessage:new{ text = _("Downloading songs…") }
+        local msg = InfoMessage:new{ text = _("Checking for updates…") }
         UIManager:show(msg)
         UIManager:forceRePaint()
-        local tmp = self.dir .. "/songs.zip.part"
-        socketutil:set_timeout(socketutil.FILE_BLOCK_TIMEOUT, socketutil.FILE_TOTAL_TIMEOUT)
-        local code, _headers, status = socket.skip(1, http.request{
-            url = self.settings.songs_url or SONGS_URL,
-            headers = { ["Accept-Encoding"] = "identity" },
-            sink = ltn12.sink.file(io.open(tmp, "wb")),
-        })
-        socketutil:reset_timeout()
+        local songs_rel = self:latestRelease(SONGS_REPO)
+        local plugin_rel = self:latestRelease(PLUGIN_REPO)
         UIManager:close(msg)
-        if code ~= 200 then
-            os.remove(tmp)
-            UIManager:show(InfoMessage:new{ text = T(_("Download failed: %1"), tostring(status or code)) })
-            return
+
+        -- songs: download when the release changed (or when there is no store yet)
+        local have_store = self:hasFile(self.dir .. "/store/manifest.lua")
+        local songs_note
+        if songs_rel and have_store and songs_rel.tag == self.settings.songs_tag then
+            songs_note = _("Songs are up to date.")
+        else
+            local url = songs_rel and songs_rel.assets["songs.zip"] or SONGS_URL
+            local dl = InfoMessage:new{ text = _("Downloading songs…") }
+            UIManager:show(dl)
+            UIManager:forceRePaint()
+            local tmp = self.dir .. "/songs.zip.part"
+            local ok, err = self:httpGet(url, tmp)
+            UIManager:close(dl)
+            if ok then
+                os.rename(tmp, self.dir .. "/songs.zip")
+                if self:importZip() and songs_rel then
+                    self.settings.songs_tag = songs_rel.tag
+                    self:saveSettings()
+                end
+            else
+                os.remove(tmp)
+                songs_note = T(_("Could not download songs: %1"), err)
+            end
         end
-        os.rename(tmp, self.dir .. "/songs.zip")
-        self:importZip()
+
+        -- plugin: offer the newer version
+        local mine = self:pluginVersion()
+        if plugin_rel and newer(plugin_rel.tag, mine) and plugin_rel.assets["christiansongs.koplugin.zip"] then
+            local ConfirmBox = require("ui/widget/confirmbox")
+            UIManager:show(ConfirmBox:new{
+                text = T(_("Christian Songs %1 is available (you have %2). Update now?"), plugin_rel.tag, mine),
+                ok_text = _("Update"),
+                ok_callback = function()
+                    self:updatePlugin(plugin_rel.assets["christiansongs.koplugin.zip"], plugin_rel.tag)
+                end,
+            })
+        elseif songs_note then
+            UIManager:show(InfoMessage:new{
+                text = songs_note .. "\n" .. T(_("Christian Songs %1 is the latest version."), mine),
+                timeout = 4,
+            })
+        end
     end)
+end
+
+-- download christiansongs.koplugin.zip and replace this plugin's files
+function ChristianSongs:updatePlugin(url, tag)
+    local lfs = require("libs/libkoreader-lfs")
+    local ffiutil = require("ffi/util")
+    local util = require("util")
+    local plugins_dir = self.path:gsub("/+$", ""):match("^(.*)/[^/]+$")
+    local zip = self.dir .. "/plugin.zip"
+    local function fail(err)
+        UIManager:show(InfoMessage:new{ text = T(_("Could not update the plugin: %1"), tostring(err)) })
+    end
+    local ok, err = self:httpGet(url, zip)
+    if not ok then os.remove(zip); return fail(err) end
+    local new_dir = plugins_dir .. "/christiansongs.koplugin.new"
+    ffiutil.purgeDir(new_dir)
+    lfs.mkdir(new_dir)
+    local Archiver = require("ffi/archiver")
+    local arc = Archiver.Reader:new()
+    if not arc:open(zip) then return fail(arc.err or "cannot open the download") end
+    local count = 0
+    for entry in arc:iterate() do
+        local rel = entry.path:match("^christiansongs%.koplugin/(.+)$")
+        if rel and entry.mode == "file" and not rel:find("..", 1, true) then
+            local sub = rel:match("^(.*)/[^/]+$")
+            if sub then util.makePath(new_dir .. "/" .. sub) end
+            if arc:extractToPath(entry.path, new_dir .. "/" .. rel) then count = count + 1 end
+        end
+    end
+    arc:close()
+    os.remove(zip)
+    if count == 0 or not self:hasFile(new_dir .. "/main.lua") then
+        ffiutil.purgeDir(new_dir)
+        return fail("the download has no plugin files")
+    end
+    local here = self.path:gsub("/+$", "")
+    local old_dir = plugins_dir .. "/christiansongs.koplugin.old"
+    ffiutil.purgeDir(old_dir)
+    os.rename(here, old_dir)
+    if not os.rename(new_dir, here) then
+        os.rename(old_dir, here)
+        return fail("cannot replace the plugin folder")
+    end
+    ffiutil.purgeDir(old_dir)
+    UIManager:askForRestart(T(_("Christian Songs was updated to %1. Restart KOReader to use it."), tag))
 end
 
 function ChristianSongs:addToMainMenu(menu_items)
@@ -228,8 +354,8 @@ function ChristianSongs:addToMainMenu(menu_items)
                 separator = true,
             },
             {
-                text = _("Update songs"),
-                callback = function() self:updateSongs() end,
+                text = _("Check for updates"),
+                callback = function() self:checkForUpdates() end,
             },
             {
                 text = _("About"),
