@@ -45,6 +45,9 @@ bundled file's name. Without the font Tamil still shows, in an older letter styl
   its Tamil translation, or another wording; tap one to open it) · **Close**.
   Font size: the menu icon at the top left.
 - **Favourites** and **Recently viewed** are in the Christian Songs menu.
+- **Gestures**: Search songs, Favourites, Recently viewed and Check for updates can each be
+  put on a gesture or in a Quick menu: Settings → Taps and gestures → Gesture manager →
+  pick a gesture → General → "Christian Songs: …".
 - **Check for updates** downloads new songs when there are any, and offers a newer
   version of the plugin, which installs itself (restart KOReader afterwards).
   Favourites and settings are kept.

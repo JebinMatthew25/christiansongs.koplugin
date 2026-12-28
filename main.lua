@@ -77,14 +77,39 @@ function ChristianSongs:opt(key, default)
     return v
 end
 
+-- Actions for gestures, Quick menus and keys (Settings → Taps and gestures → Gesture manager).
 function ChristianSongs:onDispatcherRegisterActions()
     Dispatcher:registerAction("christiansongs_search", {
         category = "none", event = "ChristianSongsSearch", title = _("Christian Songs: search songs"), general = true,
+    })
+    Dispatcher:registerAction("christiansongs_favourites", {
+        category = "none", event = "ChristianSongsFavourites", title = _("Christian Songs: favourites"), general = true,
+    })
+    Dispatcher:registerAction("christiansongs_recent", {
+        category = "none", event = "ChristianSongsRecent", title = _("Christian Songs: recently viewed"), general = true,
+    })
+    Dispatcher:registerAction("christiansongs_update", {
+        category = "none", event = "ChristianSongsUpdate", title = _("Christian Songs: check for updates"), general = true,
     })
 end
 
 function ChristianSongs:onChristianSongsSearch()
     self:showSearch()
+    return true
+end
+
+function ChristianSongs:onChristianSongsFavourites()
+    self:showIdList(_("Favourites"), self:favouriteIds())
+    return true
+end
+
+function ChristianSongs:onChristianSongsRecent()
+    self:showIdList(_("Recently viewed"), self.settings.recent)
+    return true
+end
+
+function ChristianSongs:onChristianSongsUpdate()
+    self:checkForUpdates()
     return true
 end
 
