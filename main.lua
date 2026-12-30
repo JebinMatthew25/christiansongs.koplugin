@@ -66,16 +66,13 @@ function ChristianSongs:init()
     self.settings.recent = self.settings.recent or {}
     self.dir = DataStorage:getDataDir() .. "/christiansongs"
     self:onDispatcherRegisterActions()
-    Sync.registerActions()
+    Sync.registerActions(Page.registerQuickAction)
     Page.passMenuActions(self.ui) -- (our actions from SimpleUI's Launcher in the drop-down)
     self.ui.menu:registerToMainMenu(self)
-    -- a quick action for SimpleUI (its public API): the Songs page
+    -- a quick action for SimpleUI: the Songs page
     UIManager:nextTick(function()
-        local ok, QA = pcall(require, "features/sui_quickactions")
-        if ok and QA and QA.register then
-            QA.register{ id = "christiansongs_page", label = _("Songs"), kind = "dialog",
-                icon = "resources/icons/mdlight/star.full.svg", execute = function() self:showPage() end }
-        end
+        Page.registerQuickAction{ id = "christiansongs_page", label = _("Songs"), kind = "dialog",
+            icon = "resources/icons/mdlight/star.full.svg", execute = function() self:showPage() end }
     end)
 end
 
