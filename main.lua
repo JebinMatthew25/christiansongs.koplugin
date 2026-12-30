@@ -72,7 +72,7 @@ function ChristianSongs:init()
     -- a quick action for SimpleUI: the Songs page
     UIManager:nextTick(function()
         Page.registerQuickAction{ id = "christiansongs_page", label = _("Songs"), kind = "dialog",
-            icon = "resources/icons/mdlight/star.full.svg", execute = function() self:showPage() end }
+            icon = "nerd:EA86", execute = function() self:showPage() end } -- a music note (Nerd Font, KOReader has it)
     end)
 end
 
