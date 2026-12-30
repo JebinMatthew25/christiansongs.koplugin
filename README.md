@@ -56,6 +56,19 @@ bundled file's name. Without the font Tamil still shows, in an older letter styl
 
 Songs are stored in `koreader/christiansongs/`; the plugin folder holds only code.
 
+## Cloud sync
+
+Your favourites can be synced between devices (a Kindle and a phone, say) through
+KOReader's own cloud sync, the one Statistics uses: a WebDAV or Dropbox folder.
+
+1. Add the service once in Cloud storage (Menu → Tools → Cloud storage → Add service).
+2. In the Christian Songs menu, **Cloud sync** → choose the same folder on each device.
+3. **Sync now**, or **Sync** (a SimpleUI quick action, or a gesture: “Sync my data”).
+
+The folder is shared by Simple Flashcards, Bible Companion and Christian Songs, and
+**Sync** syncs all three. Each keeps its own file there (`christiansongs-favourites.lua`). Changes are merged
+item by item: the newer edit wins, and what you delete on one device goes on the others.
+
 ## Development
 
 ```

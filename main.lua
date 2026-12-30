@@ -27,6 +27,7 @@ local SongSearch = require("christiansongs_search")
 local SongRender = require("christiansongs_render")
 local SongStore = require("christiansongs_store")
 local Page = require("christiansongs_page")
+local Sync = require("christiansongs_sync")
 
 -- The song viewer: KOReader's TextViewer, plus a small subtitle under the title
 -- (TextViewer does not pass one to its title bar). Kept across re-inits, e.g. when
@@ -65,6 +66,7 @@ function ChristianSongs:init()
     self.settings.recent = self.settings.recent or {}
     self.dir = DataStorage:getDataDir() .. "/christiansongs"
     self:onDispatcherRegisterActions()
+    Sync.registerActions()
     self.ui.menu:registerToMainMenu(self)
     -- a quick action for SimpleUI (its public API): the Songs page
     UIManager:nextTick(function()
@@ -74,6 +76,28 @@ function ChristianSongs:init()
                 icon = "resources/icons/mdlight/star.full.svg", execute = function() self:showPage() end }
         end
     end)
+end
+
+function ChristianSongs:onSyncMyDataNow() return Sync.all() end
+function ChristianSongs:onSyncMyData() self:sync() end
+
+-- the favourites, merged with the cloud folder's copy (see christiansongs_sync.lua)
+function ChristianSongs:sync()
+    Sync.sync{
+        ui = self.ui, file = self.dir .. "/cloud/christiansongs-favourites.lua",
+        export = function()
+            local records = {}
+            for id, t in pairs(self.settings.favourites) do records[id] = { updated = tonumber(t) or 0 } end
+            return { records = records }
+        end,
+        import = function(data)
+            local fav = {}
+            for id, r in pairs(data.records or {}) do fav[id] = r.updated or 0 end
+            self.settings.favourites = fav
+            self:saveSettings()
+            if self.page then self:showPage(self.page_state.tab, self.page_state.query) end
+        end,
+    }
 end
 
 function ChristianSongs:saveSettings()
@@ -390,6 +414,7 @@ function ChristianSongs:addToMainMenu(menu_items)
             {
                 text = _("Check for updates"),
                 callback = function() self:checkForUpdates() end,
+                separator = true,
             },
             {
                 text = _("About"),
@@ -398,6 +423,12 @@ function ChristianSongs:addToMainMenu(menu_items)
             },
         },
     }
+    -- cloud sync of favourites, before About
+    local sub = menu_items.christiansongs.sub_item_table
+    local about = table.remove(sub)
+    for _i, item in ipairs(Sync.menuItems(self.ui, function() self:sync() end)) do sub[#sub + 1] = item end
+    sub[#sub].separator = true
+    sub[#sub + 1] = about
 end
 
 function ChristianSongs:showSearch()
@@ -550,7 +581,7 @@ function ChristianSongs:showSong(id)
             id = "fav",
             text = is_fav and _("Saved") or _("Save"),
             callback = function()
-                self.settings.favourites[id] = (not is_fav) and true or nil
+                self.settings.favourites[id] = (not is_fav) and os.time() or nil -- when (for sync)
                 reopen()
             end,
         },
