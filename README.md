@@ -45,8 +45,10 @@ bundled file's name. Without the font Tamil still shows, in an older letter styl
   its Tamil translation, or another wording; tap one to open it) · **Close**.
   Font size: the menu icon at the top left.
 - **Songs** (first in the Christian Songs menu): a page with the search box, **Update** and
-  Favourites · Recent · All songs; search results show on the page. With SimpleUI it is
-  also a quick action for the home screen.
+  Favourites · Recent · All · Authors · Books · Topics; search results show on the page.
+  Authors, Books and Topics list their names with song counts (songs without one are
+  grouped last, as “No author” and so on); a name shows its songs, a book's in its
+  number order. With SimpleUI it is also a quick action for the home screen.
 - **Gestures**: Search songs, Favourites, Recently viewed and Check for updates can each be
   put on a gesture or in a Quick menu: Settings → Taps and gestures → Gesture manager →
   pick a gesture → General → "Christian Songs: …".

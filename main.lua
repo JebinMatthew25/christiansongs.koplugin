@@ -95,7 +95,7 @@ function ChristianSongs:sync()
             for id, r in pairs(data.records or {}) do fav[id] = r.updated or 0 end
             self.settings.favourites = fav
             self:saveSettings()
-            if self.page then self:showPage(self.page_state.tab, self.page_state.query) end
+            if self.page then self:showPage(self.page_state.tab, self.page_state.query, self.page_state.group) end
         end,
     }
 end
@@ -315,7 +315,7 @@ function ChristianSongs:checkForUpdates()
                     self.settings.songs_tag = songs_rel.tag
                     self:saveSettings()
                 end
-                if self.page and self.page_state then self:showPage(self.page_state.tab, self.page_state.query) end
+                if self.page and self.page_state then self:showPage(self.page_state.tab, self.page_state.query, self.page_state.group) end
             else
                 os.remove(tmp)
                 songs_note = T(_("Could not download songs: %1"), err)
@@ -465,16 +465,94 @@ function ChristianSongs:doSearch(query)
     self:showPage(nil, query)
 end
 
--- Songs, a page of its own: the search box, and Favourites · Recent · All songs as
--- chips (the last one is remembered); a search shows its results on the page.
-local TABS = { { id = "fav", text = _("Favourites") }, { id = "recent", text = _("Recent") }, { id = "all", text = _("All songs") } }
+-- Songs, a page of its own: the search box, and Favourites · Recent · All · Authors ·
+-- Books · Topics as chips (the last one is remembered); a search shows its results on
+-- the page. Authors, Books and Topics list their names (songs without one last), and a
+-- name its songs.
+local TABS = { { id = "fav", text = _("Favourites") }, { id = "recent", text = _("Recent") }, { id = "all", text = _("All") },
+    { id = "authors", text = _("Authors") }, { id = "books", text = _("Books") }, { id = "topics", text = _("Topics") } }
 
-function ChristianSongs:showPage(tab, query)
+local function book_name(b) return b:match("^(.-)%s*/") or b end
+local function book_number(b) return tonumber(b:match("/%s*(%d+)")) end
+
+-- a tab of names: the names of a song in it, how a name shows, the group of songs without one
+local GROUPS = {
+    authors = { names = function(e) return e.au end, none = _("No author") },
+    books = { names = function(e)
+        local out = {}
+        for _, b in ipairs(e.b or {}) do out[#out + 1] = book_name(b) end
+        return out
+    end, none = _("No book") },
+    topics = { names = function(e) return e.tg end, none = _("No topic"),
+        label = function(t) return (t:gsub("%-", " "):gsub("^%l", string.upper)) end },
+}
+
+-- names in a natural order: "Vol. 2" before "Vol. 10"
+local function natural(name) return (name:lower():gsub("%d+", function(n) return ("%08d"):format(tonumber(n)) end)) end
+
+local function by_title(a, b) return (a.r or a.t):lower() < (b.r or b.t):lower() end
+
+-- the names of a tab, each with its songs: { { name, songs }, … }, by name, "none" last
+function ChristianSongs:groups(tab)
+    local g, by, out = GROUPS[tab], {}, {}
+    for _, e in ipairs(self.index) do
+        local names = g.names(e) or {}
+        if #names == 0 then names = { false } end
+        for _, n in ipairs(names) do
+            if not by[n] then by[n] = {}; out[#out + 1] = { name = n } end
+            table.insert(by[n], e)
+        end
+    end
+    for _, x in ipairs(out) do x.songs = by[x.name] end
+    table.sort(out, function(a, b)
+        if not a.name or not b.name then return b.name == false and a.name ~= false end
+        return natural(a.name) < natural(b.name)
+    end)
+    return out
+end
+
+-- the songs of one name: a book's in its order, the rest by title
+function ChristianSongs:groupSongs(tab, name)
+    for _, x in ipairs(self:groups(tab)) do
+        if x.name == name then
+            local songs = { unpack(x.songs) }
+            local function number(e)
+                for _, b in ipairs(e.b or {}) do if book_name(b) == name then return book_number(b) end end
+            end
+            if tab == "books" and name then
+                table.sort(songs, function(a, b) return (number(a) or 1e9) < (number(b) or 1e9) end)
+            else
+                table.sort(songs, by_title)
+            end
+            return songs
+        end
+    end
+    return {}
+end
+
+function ChristianSongs:groupLabel(tab, name)
+    local g = GROUPS[tab]
+    if not name then return g.none end
+    return g.label and g.label(name) or name
+end
+
+function ChristianSongs:showPage(tab, query, group)
     if not self:load() then return end
     tab = tab or self.settings.page_tab or "fav"
-    self.settings.page_tab = tab
-    self.page_state = { tab = tab, query = query }
-    local entries
+    if tab == "all" or GROUPS[tab] or tab == "fav" or tab == "recent" then self.settings.page_tab = tab else tab = "fav" end
+    self.page_state = { tab = tab, query = query, group = group }
+    local entries, items, title
+    if not query and GROUPS[tab] and group == nil then
+        local groups = self:groups(tab)
+        items = {}
+        for _, x in ipairs(groups) do
+            items[#items + 1] = { text = self:groupLabel(tab, x.name), mandatory = tostring(#x.songs),
+                callback = function() self:showPage(tab, nil, x.name) end }
+        end
+        title = TABS[({ authors = 4, books = 5, topics = 6 })[tab]].text .. "  ·  " .. #groups
+    elseif not query and GROUPS[tab] then
+        entries = self:groupSongs(tab, group)
+    end
     if query then
         entries = self.searcher.search(query, 200)
     elseif tab == "fav" then
@@ -483,12 +561,16 @@ function ChristianSongs:showPage(tab, query)
     elseif tab == "recent" then
         entries = {}
         for _, id in ipairs(self.settings.recent) do entries[#entries + 1] = self.by_id[id] end
-    else
+    elseif tab == "all" then
         entries = {}
         for _, e in ipairs(self.index) do entries[#entries + 1] = e end
-        table.sort(entries, function(a, b) return (a.r or a.t):lower() < (b.r or b.t):lower() end)
+        table.sort(entries, by_title)
     end
-    local items = self:entryItems(entries)
+    if entries then
+        items = self:entryItems(entries, tab == "books" and not query and group or nil)
+        title = (group ~= nil and not query) and self:groupLabel(tab, group or nil) or _("Songs")
+        title = title .. "  ·  " .. #entries
+    end
     if #items == 0 then
         items[1] = { text = query and T(_("No songs found for “%1”."), query)
             or tab == "fav" and _("No favourites yet: open a song and tap ☆.") or _("No songs here yet."), dim = true }
@@ -496,10 +578,13 @@ function ChristianSongs:showPage(tab, query)
     if self.page then UIManager:close(self.page) end
     local page
     page = Page:new{
-        title = _("Songs") .. "  ·  " .. #entries,
+        title = title,
         search = query, on_search = function(q) self.last_query = q; self:showPage(tab, q) end,
         actions = { { text = _("Update"), callback = function() self:checkForUpdates() end } },
         chips = TABS, chip = not query and tab or nil, on_chip = function(id) self:showPage(id) end,
+        -- in a name's songs: the name, tapped to go back to the names
+        more_chips = (group ~= nil and not query) and { { chips = { { id = "back", text = "‹  " .. self:groupLabel(tab, group or nil) } },
+            chip = "back", on_chip = function() self:showPage(tab) end } } or nil,
         items = items,
     }
     -- closed with its ✕: forget it, so nothing reopens it
@@ -509,12 +594,13 @@ function ChristianSongs:showPage(tab, query)
     UIManager:show(page)
 end
 
-function ChristianSongs:entryItems(entries)
+-- songs as page items; in_book: show that book's number (else the first book's)
+function ChristianSongs:entryItems(entries, in_book)
     local items = {}
     for _, e in ipairs(entries) do
         local book
         for _, b in ipairs(e.b or {}) do
-            book = SongRender.short_book(b)
+            if not in_book or book_name(b) == in_book then book = SongRender.short_book(b) end
             if book then break end
         end
         items[#items + 1] = {
