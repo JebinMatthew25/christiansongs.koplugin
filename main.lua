@@ -112,6 +112,9 @@ end
 
 -- Actions for gestures, Quick menus and keys (Settings → Taps and gestures → Gesture manager).
 function ChristianSongs:onDispatcherRegisterActions()
+    Dispatcher:registerAction("christiansongs_page", {
+        category = "none", event = "ChristianSongsPage", title = _("Christian Songs: songs"), general = true,
+    })
     Dispatcher:registerAction("christiansongs_search", {
         category = "none", event = "ChristianSongsSearch", title = _("Christian Songs: search songs"), general = true,
     })
@@ -124,6 +127,11 @@ function ChristianSongs:onDispatcherRegisterActions()
     Dispatcher:registerAction("christiansongs_update", {
         category = "none", event = "ChristianSongsUpdate", title = _("Christian Songs: check for updates"), general = true,
     })
+end
+
+function ChristianSongs:onChristianSongsPage()
+    self:showPage()
+    return true
 end
 
 function ChristianSongs:onChristianSongsSearch()
