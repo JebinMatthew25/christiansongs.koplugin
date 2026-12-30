@@ -26,6 +26,7 @@ local SongKeys = require("christiansongs_keys")
 local SongSearch = require("christiansongs_search")
 local SongRender = require("christiansongs_render")
 local SongStore = require("christiansongs_store")
+local Page = require("christiansongs_page")
 
 -- The song viewer: KOReader's TextViewer, plus a small subtitle under the title
 -- (TextViewer does not pass one to its title bar). Kept across re-inits, e.g. when
@@ -65,6 +66,14 @@ function ChristianSongs:init()
     self.dir = DataStorage:getDataDir() .. "/christiansongs"
     self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
+    -- a quick action for SimpleUI (its public API): the Songs page
+    UIManager:nextTick(function()
+        local ok, QA = pcall(require, "features/sui_quickactions")
+        if ok and QA and QA.register then
+            QA.register{ id = "christiansongs_page", label = _("Songs"), kind = "dialog",
+                icon = "resources/icons/mdlight/star.full.svg", execute = function() self:showPage() end }
+        end
+    end)
 end
 
 function ChristianSongs:saveSettings()
@@ -99,12 +108,12 @@ function ChristianSongs:onChristianSongsSearch()
 end
 
 function ChristianSongs:onChristianSongsFavourites()
-    self:showIdList(_("Favourites"), self:favouriteIds())
+    self:showPage("fav")
     return true
 end
 
 function ChristianSongs:onChristianSongsRecent()
-    self:showIdList(_("Recently viewed"), self.settings.recent)
+    self:showPage("recent")
     return true
 end
 
@@ -359,16 +368,12 @@ function ChristianSongs:addToMainMenu(menu_items)
         sorting_hint = "search",
         sub_item_table = {
             {
+                text = _("Songs"),
+                callback = function() self:showPage() end,
+            },
+            {
                 text = _("Search songs"),
                 callback = function() self:showSearch() end,
-            },
-            {
-                text = _("Favourites"),
-                callback = function() self:showIdList(_("Favourites"), self:favouriteIds()) end,
-            },
-            {
-                text = _("Recently viewed"),
-                callback = function() self:showIdList(_("Recently viewed"), self.settings.recent) end,
                 separator = true,
             },
             {
@@ -425,40 +430,47 @@ end
 
 function ChristianSongs:doSearch(query)
     self.last_query = query
-    local found = self.searcher.search(query, 200)
-    if #found == 0 then
-        UIManager:show(InfoMessage:new{ text = T(_("No songs found for “%1”."), query) })
-        return
-    end
-    self:showList(T(_("“%1”: %2 songs"), query, #found), found)
+    self:showPage(nil, query)
 end
 
-function ChristianSongs:showIdList(title, ids)
+-- Songs, a page of its own: the search box, and Favourites · Recent · All songs as
+-- chips (the last one is remembered); a search shows its results on the page.
+local TABS = { { id = "fav", text = _("Favourites") }, { id = "recent", text = _("Recent") }, { id = "all", text = _("All songs") } }
+
+function ChristianSongs:showPage(tab, query)
     if not self:load() then return end
-    local entries = {}
-    for _, id in ipairs(ids) do
-        if self.by_id[id] then entries[#entries + 1] = self.by_id[id] end
+    tab = tab or self.settings.page_tab or "fav"
+    self.settings.page_tab = tab
+    local entries
+    if query then
+        entries = self.searcher.search(query, 200)
+    elseif tab == "fav" then
+        entries = {}
+        for _, id in ipairs(self:favouriteIds()) do entries[#entries + 1] = self.by_id[id] end
+    elseif tab == "recent" then
+        entries = {}
+        for _, id in ipairs(self.settings.recent) do entries[#entries + 1] = self.by_id[id] end
+    else
+        entries = {}
+        for _, e in ipairs(self.index) do entries[#entries + 1] = e end
+        table.sort(entries, function(a, b) return (a.r or a.t):lower() < (b.r or b.t):lower() end)
     end
-    if #entries == 0 then
-        UIManager:show(InfoMessage:new{ text = _("No songs here yet.") })
-        return
+    local items = self:entryItems(entries)
+    if #items == 0 then
+        items[1] = { text = query and T(_("No songs found for “%1”."), query)
+            or tab == "fav" and _("No favourites yet: open a song and tap ☆.") or _("No songs here yet."), dim = true }
     end
-    self:showList(title, entries)
+    if self.page then UIManager:close(self.page) end
+    self.page = Page:new{
+        title = _("Songs") .. "  ·  " .. #entries,
+        search = query, on_search = function(q) self.last_query = q; self:showPage(tab, q) end,
+        chips = TABS, chip = not query and tab or nil, on_chip = function(id) self:showPage(id) end,
+        items = items,
+    }
+    UIManager:show(self.page)
 end
 
-function ChristianSongs:favouriteIds()
-    local ids = {}
-    if not self:load() then return ids end
-    for id in pairs(self.settings.favourites) do ids[#ids + 1] = id end
-    table.sort(ids, function(a, b)
-        local ea, eb = self.by_id[a], self.by_id[b]
-        if not (ea and eb) then return a < b end
-        return (ea.r or ea.t):lower() < (eb.r or eb.t):lower()
-    end)
-    return ids
-end
-
-function ChristianSongs:showList(title, entries)
+function ChristianSongs:entryItems(entries)
     local items = {}
     for _, e in ipairs(entries) do
         local book
@@ -472,17 +484,19 @@ function ChristianSongs:showList(title, entries)
             callback = function() self:showSong(e.id) end,
         }
     end
-    local menu = Menu:new{
-        title = title,
-        item_table = items,
-        is_borderless = true,
-        is_popout = false,
-        covers_fullscreen = true,
-        width = Screen:getWidth(),
-        height = Screen:getHeight(),
-        single_line = true,
-    }
-    UIManager:show(menu)
+    return items
+end
+
+function ChristianSongs:favouriteIds()
+    local ids = {}
+    if not self:load() then return ids end
+    for id in pairs(self.settings.favourites) do ids[#ids + 1] = id end
+    table.sort(ids, function(a, b)
+        local ea, eb = self.by_id[a], self.by_id[b]
+        if not (ea and eb) then return a < b end
+        return (ea.r or ea.t):lower() < (eb.r or eb.t):lower()
+    end)
+    return ids
 end
 
 function ChristianSongs:addRecent(id)

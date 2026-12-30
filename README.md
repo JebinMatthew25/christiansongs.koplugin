@@ -44,7 +44,9 @@ bundled file's name. Without the font Tamil still shows, in an older letter styl
   "(chorus)" at the end of the line before it, for songs you know) · **Other versions** (when a song has them: its English original,
   its Tamil translation, or another wording; tap one to open it) · **Close**.
   Font size: the menu icon at the top left.
-- **Favourites** and **Recently viewed** are in the Christian Songs menu.
+- **Songs** (first in the Christian Songs menu): a page with the search box and
+  Favourites · Recent · All songs; search results show on the page. With SimpleUI it is
+  also a quick action for the home screen.
 - **Gestures**: Search songs, Favourites, Recently viewed and Check for updates can each be
   put on a gesture or in a Quick menu: Settings → Taps and gestures → Gesture manager →
   pick a gesture → General → "Christian Songs: …".
