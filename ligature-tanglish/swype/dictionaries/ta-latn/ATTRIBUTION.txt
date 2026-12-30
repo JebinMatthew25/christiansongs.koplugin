@@ -1,0 +1,7 @@
+Word list (words.buckets.tsv, words.popular.tsv)
+
+Counted from the romanized (Tanglish) lyrics of Open Christian Songs
+(https://github.com/JebinMatthew25/open-christian-songs): each word's count
+across the songs, with simpler common spellings (ae -> e, oa -> o) added at
+half weight. Built with Ligature's tools/build_dictionary.py. Words and
+their frequencies only, no lyrics.

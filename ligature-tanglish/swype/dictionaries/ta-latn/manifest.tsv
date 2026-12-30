@@ -1,0 +1,21 @@
+# field	value
+format	1
+id	ta-latn
+name	Tamil (Tanglish)
+language	ta-latn
+source_language	ta
+data_language	ta
+keyboard_layout	en_keyboard
+short_label	TA
+normalization_profile	latin-extended-v1
+version	1.0.0
+rows	27888
+data	words.buckets.tsv
+index	words.buckets.idx
+sha256_data	7905b5b6d7e693ad918620be94f8e8b989e5b56f0ace1fb3e7a10540e765c765
+sha256_index	1aa8bb396c90a9d26ac8ed7b4dacb65c92d7472537666744431f1b45454d3614
+popular_data	words.popular.tsv
+popular_index	words.popular.idx
+popular_per_first	256
+sha256_popular_data	d3765bad7696d3a12be92c2f51e5853ff6ed8343495ce9f7457f7905760233f4
+sha256_popular_index	23b9961be5531fcac628ee8eea1f168b6b732fa42d5ad9b4adb30a519c90a8dd
