@@ -118,7 +118,7 @@ function M.index_entry(s)
         ka = table.concat(lines, " "),
         p = table.concat(plain, " | "):lower(),
         ar = #people > 0 and people or nil,
-        au = #authors > 0 and authors or nil, tg = list(s.tags), al = list(s.albums),
+        au = #authors > 0 and authors or nil, tg = list(s.topics or s.tags), al = list(s.albums), -- (tags: songs data before 2026-12-30)
     }
 end
 

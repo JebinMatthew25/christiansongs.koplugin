@@ -608,8 +608,10 @@ function ChristianSongs:showPage(tab, query, group)
                 self:showPage(tab)
             end } or nil,
         -- in a name's songs: the name, tapped to go back to the names
-        more_chips = (group ~= nil and not query) and { { chips = { { id = "back", text = "‹  " .. self:groupLabel(tab, group or nil) } },
+        more_chips = (group ~= nil and not query) and { { chips = { { id = "back", text = "‹  " .. self:groupLabel(tab, group or nil), always = true } },
             chip = "back", on_chip = function() self:showPage(tab) end } } or nil,
+        -- Back: from a name's songs to the names, else closed
+        on_back = (group ~= nil and not query) and function() self:showPage(tab) end or nil,
         items = items,
     }
     -- closed with its ✕: forget it, so nothing reopens it
