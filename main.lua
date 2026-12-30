@@ -291,6 +291,7 @@ function ChristianSongs:checkForUpdates()
                     self.settings.songs_tag = songs_rel.tag
                     self:saveSettings()
                 end
+                if self.page and self.page_state then self:showPage(self.page_state.tab, self.page_state.query) end
             else
                 os.remove(tmp)
                 songs_note = T(_("Could not download songs: %1"), err)
@@ -441,6 +442,7 @@ function ChristianSongs:showPage(tab, query)
     if not self:load() then return end
     tab = tab or self.settings.page_tab or "fav"
     self.settings.page_tab = tab
+    self.page_state = { tab = tab, query = query }
     local entries
     if query then
         entries = self.searcher.search(query, 200)
@@ -461,13 +463,19 @@ function ChristianSongs:showPage(tab, query)
             or tab == "fav" and _("No favourites yet: open a song and tap ☆.") or _("No songs here yet."), dim = true }
     end
     if self.page then UIManager:close(self.page) end
-    self.page = Page:new{
+    local page
+    page = Page:new{
         title = _("Songs") .. "  ·  " .. #entries,
         search = query, on_search = function(q) self.last_query = q; self:showPage(tab, q) end,
+        actions = { { text = _("Update"), callback = function() self:checkForUpdates() end } },
         chips = TABS, chip = not query and tab or nil, on_chip = function(id) self:showPage(id) end,
         items = items,
     }
-    UIManager:show(self.page)
+    -- closed with its ✕: forget it, so nothing reopens it
+    local close_page = page.onCloseWidget
+    page.onCloseWidget = function(w) close_page(w); if self.page == page then self.page = nil end end
+    self.page = page
+    UIManager:show(page)
 end
 
 function ChristianSongs:entryItems(entries)
@@ -595,6 +603,15 @@ function ChristianSongs:showSong(id)
     }
     viewer_ref.viewer = viewer
     self.viewer = viewer
+    -- back on the Songs page, Favourites and Recent show what changed
+    local close_widget = viewer.onCloseWidget
+    viewer.onCloseWidget = function(v)
+        if close_widget then close_widget(v) end
+        local st = self.page_state
+        if self.page and st and not st.query and (st.tab == "fav" or st.tab == "recent") then
+            UIManager:nextTick(function() if self.page then self:showPage(st.tab) end end)
+        end
+    end
     UIManager:show(viewer)
 end
 
