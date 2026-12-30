@@ -5,6 +5,12 @@ offline on an e-reader with KOReader (Kindle, Kobo, PocketBook, Android).
 Type a title, any line, an author or a book number, in Tamil script or English letters:
 `yesuvin naamam`, `இயேசுவின் நாமமே`, `JJ 123`, `OCS-00176`.
 
+<p>
+  <img src="screenshots/songs-books.png" width="250" alt="The Songs page: songbooks">
+  <img src="screenshots/songs-favourites.png" width="250" alt="Favourites">
+  <img src="screenshots/song-tamil.png" width="250" alt="A Tamil song with its romanized title">
+</p>
+
 ## Install
 
 1. Download `christian-songs-koreader.zip` from the latest release of this repo.
