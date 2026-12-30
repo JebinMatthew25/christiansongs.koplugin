@@ -14,7 +14,7 @@ local M = {}
 
 M.SUPPORTED_EXPORT = 1
 -- Bump when the store layout changes: the plugin then rebuilds the store from songs.zip.
-M.STORE_VERSION = 3
+M.STORE_VERSION = 4
 
 -- Lua value -> Lua source
 local function ser(v, out)
@@ -118,7 +118,7 @@ function M.index_entry(s)
         ka = table.concat(lines, " "),
         p = table.concat(plain, " | "):lower(),
         ar = #people > 0 and people or nil,
-        au = #authors > 0 and authors or nil, tg = list(s.tags),
+        au = #authors > 0 and authors or nil, tg = list(s.tags), al = list(s.albums),
     }
 end
 

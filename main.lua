@@ -466,11 +466,13 @@ function ChristianSongs:doSearch(query)
 end
 
 -- Songs, a page of its own: the search box, and Favourites · Recent · All · Authors ·
--- Books · Topics as chips (the last one is remembered); a search shows its results on
--- the page. Authors, Books and Topics list their names (songs without one last), and a
--- name its songs.
+-- Books · Albums · Topics as chips with icons (the last one is remembered); a search
+-- shows its results on the page. Authors, Books, Albums and Topics list their names
+-- (songs without one last), A–Z or most songs first; a name lists its songs.
 local TABS = { { id = "fav", text = _("Favourites") }, { id = "recent", text = _("Recent") }, { id = "all", text = _("All") },
-    { id = "authors", text = _("Authors") }, { id = "books", text = _("Books") }, { id = "topics", text = _("Topics") } }
+    { id = "authors", text = _("Authors") }, { id = "books", text = _("Books") }, { id = "albums", text = _("Albums") },
+    { id = "topics", text = _("Topics") } }
+local TAB_ICON = { fav = "star", recent = "recent", all = "all", authors = "authors", books = "books", albums = "albums", topics = "topics" }
 
 local function book_name(b) return b:match("^(.-)%s*/") or b end
 local function book_number(b) return tonumber(b:match("/%s*(%d+)")) end
@@ -483,6 +485,7 @@ local GROUPS = {
         for _, b in ipairs(e.b or {}) do out[#out + 1] = book_name(b) end
         return out
     end, none = _("No book") },
+    albums = { names = function(e) return e.al end, none = _("No album") },
     topics = { names = function(e) return e.tg end, none = _("No topic"),
         label = function(t) return (t:gsub("%-", " "):gsub("^%l", string.upper)) end },
 }
@@ -504,8 +507,10 @@ function ChristianSongs:groups(tab)
         end
     end
     for _, x in ipairs(out) do x.songs = by[x.name] end
+    local most = self.settings.names_sort == "count"
     table.sort(out, function(a, b)
         if not a.name or not b.name then return b.name == false and a.name ~= false end
+        if most and #a.songs ~= #b.songs then return #a.songs > #b.songs end
         return natural(a.name) < natural(b.name)
     end)
     return out
@@ -521,6 +526,12 @@ function ChristianSongs:groupSongs(tab, name)
             end
             if tab == "books" and name then
                 table.sort(songs, function(a, b) return (number(a) or 1e9) < (number(b) or 1e9) end)
+            elseif tab == "albums" and name then -- in the order of their songbook numbers, else by title
+                local function first(e) return e.b and e.b[1] and book_number(e.b[1]) or 1e9 end
+                table.sort(songs, function(a, b)
+                    if first(a) ~= first(b) then return first(a) < first(b) end
+                    return by_title(a, b)
+                end)
             else
                 table.sort(songs, by_title)
             end
@@ -528,6 +539,12 @@ function ChristianSongs:groupSongs(tab, name)
         end
     end
     return {}
+end
+
+function ChristianSongs:tabChips()
+    local out = {}
+    for i, t in ipairs(TABS) do out[i] = { id = t.id, text = t.text, icon = self.path .. "/icons/" .. TAB_ICON[t.id] .. ".svg" } end
+    return out
 end
 
 function ChristianSongs:groupLabel(tab, name)
@@ -549,7 +566,7 @@ function ChristianSongs:showPage(tab, query, group)
             items[#items + 1] = { text = self:groupLabel(tab, x.name), mandatory = tostring(#x.songs),
                 callback = function() self:showPage(tab, nil, x.name) end }
         end
-        title = TABS[({ authors = 4, books = 5, topics = 6 })[tab]].text .. "  ·  " .. #groups
+        for _i, t in ipairs(TABS) do if t.id == tab then title = t.text .. "  ·  " .. #groups end end
     elseif not query and GROUPS[tab] then
         entries = self:groupSongs(tab, group)
     end
@@ -581,7 +598,15 @@ function ChristianSongs:showPage(tab, query, group)
         title = title,
         search = query, on_search = function(q) self.last_query = q; self:showPage(tab, q) end,
         actions = { { text = _("Update"), callback = function() self:checkForUpdates() end } },
-        chips = TABS, chip = not query and tab or nil, on_chip = function(id) self:showPage(id) end,
+        chips = self:tabChips(), chip = not query and tab or nil, on_chip = function(id) self:showPage(id) end,
+        -- a list of names: A–Z, or most songs first
+        chips_right = (not query and GROUPS[tab] and group == nil) and {
+            text = _("A–Z"), icon = self.settings.names_sort == "count" and (self.path .. "/icons/most.svg") or nil,
+            callback = function()
+                self.settings.names_sort = self.settings.names_sort ~= "count" and "count" or nil
+                self:saveSettings()
+                self:showPage(tab)
+            end } or nil,
         -- in a name's songs: the name, tapped to go back to the names
         more_chips = (group ~= nil and not query) and { { chips = { { id = "back", text = "‹  " .. self:groupLabel(tab, group or nil) } },
             chip = "back", on_chip = function() self:showPage(tab) end } } or nil,

@@ -6,7 +6,7 @@ Type a title, any line, an author or a book number, in Tamil script or English l
 `yesuvin naamam`, `இயேசுவின் நாமமே`, `JJ 123`, `OCS-00176`.
 
 <p>
-  <img src="screenshots/songs-books.png" width="250" alt="The Songs page: songbooks">
+  <img src="screenshots/songs-albums.png" width="250" alt="The Songs page: albums, most songs first">
   <img src="screenshots/songs-favourites.png" width="250" alt="Favourites">
   <img src="screenshots/song-tamil.png" width="250" alt="A Tamil song with its romanized title">
 </p>
@@ -51,10 +51,12 @@ bundled file's name. Without the font Tamil still shows, in an older letter styl
   its Tamil translation, or another wording; tap one to open it) · **Close**.
   Font size: the menu icon at the top left.
 - **Songs** (first in the Christian Songs menu): a page with the search box, **Update** and
-  Favourites · Recent · All · Authors · Books · Topics; search results show on the page.
-  Authors, Books and Topics list their names with song counts (songs without one are
-  grouped last, as “No author” and so on); a name shows its songs, a book's in its
-  number order. With SimpleUI it is also a quick action for the home screen.
+  the tabs Favourites · Recent · All · Authors · Books · Albums · Topics (icons; the
+  open one shows its name); search results show on the page. Authors, Books, Albums and
+  Topics list their names with song counts, A–Z or most songs first (the button at the
+  end of the row); songs without one are grouped last ("No author" and so on). A name
+  shows its songs: a book's, and an album's, in songbook number order. With SimpleUI the
+  page is also a quick action for the home screen.
 - **Gestures**: Search songs, Favourites, Recently viewed and Check for updates can each be
   put on a gesture or in a Quick menu: Settings → Taps and gestures → Gesture manager →
   pick a gesture → General → "Christian Songs: …".
