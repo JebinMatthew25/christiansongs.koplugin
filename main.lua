@@ -67,6 +67,7 @@ function ChristianSongs:init()
     self.dir = DataStorage:getDataDir() .. "/christiansongs"
     self:onDispatcherRegisterActions()
     Sync.registerActions()
+    Page.passMenuActions(self.ui) -- (our actions from SimpleUI's Launcher in the drop-down)
     self.ui.menu:registerToMainMenu(self)
     -- a quick action for SimpleUI (its public API): the Songs page
     UIManager:nextTick(function()
@@ -603,6 +604,7 @@ function ChristianSongs:showPage(tab, query, group)
     if self.page then UIManager:close(self.page) end
     local page
     page = Page:new{
+        ui = self.ui,
         title = title,
         search = query, on_search = function(q) self.last_query = q; self:showPage(tab, q) end,
         actions = { { text = _("Update"), callback = function() self:checkForUpdates() end } },
@@ -755,6 +757,7 @@ function ChristianSongs:showSong(id)
     }
     viewer_ref.viewer = viewer
     self.viewer = viewer
+    Page.passActions(viewer, self.ui) -- (a gesture or the Launcher while a song is open)
     -- back on the Songs page, Favourites and Recent show what changed
     local close_widget = viewer.onCloseWidget
     viewer.onCloseWidget = function(v)
