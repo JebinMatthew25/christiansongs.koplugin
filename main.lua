@@ -50,7 +50,7 @@ local SCRIPTS = { "orig", "rom", "both" }   -- the script button cycles through 
 local SETTINGS_KEY = "christiansongs"
 local MAX_RECENT = 30
 local SONGS_REPO = "JebinMatthew25/open-christian-songs"
-local PLUGIN_REPO = "JebinMatthew25/open-christian-songs-koreader"
+local PLUGIN_REPO = "JebinMatthew25/christiansongs.koplugin"
 local SONGS_URL = "https://github.com/" .. SONGS_REPO .. "/releases/latest/download/songs.zip"
 local GITHUB_API = "https://api.github.com/repos/"
 
