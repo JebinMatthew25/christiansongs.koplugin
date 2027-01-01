@@ -14,7 +14,7 @@ local M = {}
 
 M.SUPPORTED_EXPORT = 1
 -- Bump when the store layout changes: the plugin then rebuilds the store from songs.zip.
-M.STORE_VERSION = 4
+M.STORE_VERSION = 5
 
 -- Lua value -> Lua source
 local function ser(v, out)
@@ -85,7 +85,7 @@ function M.song_file(s)
         id = s.id, title = s.title, title_rom = s.title_rom, aka = list(s.aka), lang = list(s.lang),
         authors = list(s.authors), translators = list(s.translators), artists = list(s.artists),
         books = list(s.books), tune = s.tune, scripture = list(s.scripture), copyright = s.copyright,
-        sections = sections, related = s.related,
+        glossary = s.glossary, sections = sections, related = s.related,
     }
 end
 

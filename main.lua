@@ -745,7 +745,7 @@ function ChristianSongs:showSong(id)
         title_multilines = true,
         subtitle = SongRender.header(song),
         text = SongRender.render(song, {
-            script = script, repeats = repeats, meaning = self:opt("show_meaning", true),
+            script = script, repeats = repeats, meaning = self:opt("show_meaning", true), glossary_title = _("Word meanings"),
         }),
         text_type = "christiansongs",
         text_types = { christiansongs = { monospace_font = false, font_size = 22, justified = false } },

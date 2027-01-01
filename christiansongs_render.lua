@@ -8,7 +8,8 @@ Song layout for the viewer.
         opts.repeats  true (default): repeated parts in full; false: the chorus sung again
                       becomes "(chorus)" at the end of the line before it, other
                       repeated parts a one-line reminder
-        opts.meaning  show "=" meaning lines
+        opts.meaning  show "=" meaning lines, and the glossary (word meanings) at the end
+        opts.glossary_title  heading for the glossary (default "Word meanings")
 
 Layout: verses are numbered (1. 2. …), the chorus is indented, other parts show their
 label only when they have one (Bridge, Spoken…).
@@ -99,6 +100,14 @@ function M.render(song, opts)
             end
             add("")
         end
+    end
+    if opts.meaning and song.glossary and #song.glossary > 0 then
+        -- the book's meanings of hard words: "word – meaning"
+        add(opts.glossary_title or "Word meanings")
+        for _, g in ipairs(song.glossary) do
+            if g.word and g.meaning then add(SUB .. g.word .. " – " .. g.meaning) end
+        end
+        add("")
     end
     if song.copyright then add("© " .. song.copyright:gsub("^©%s*", "")) end
     while out[#out] == "" do out[#out] = nil end
