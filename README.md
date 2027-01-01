@@ -43,12 +43,15 @@ bundled file's name. Without the font Tamil still shows, in an older letter styl
 - **Search songs**: title, first line, chorus, any line, then author. Spelling
   differences are ignored (`yesu` = `yaesu` = `iyesu`).
 - **Book numbers**: `123`, `JJ 123` (book initials or the start of its name), `OCS-00176`.
-- **A song** shows its romanized title, song id, book numbers and author in small text
-  under the title. Verses are numbered; the chorus is indented.
+- **A song** shows its title and, under it, its author. Verses are numbered; the chorus
+  is indented.
 - **Buttons**: **Save** (favourite) · **தமிழ் / Aa / தமிழ் + Aa** (Tamil script, English
   letters, or both; tap to switch) · **Repeats on/off** (off: a chorus sung again becomes
-  "(chorus)" at the end of the line before it, for songs you know) · **Other versions** (when a song has them: its English original,
-  its Tamil translation, or another wording; tap one to open it) · **Close**.
+  "(chorus)" at the end of the line before it, for songs you know) · **More** · **Close**.
+- **More**: **Song details** (other titles, all its songbooks and numbers, tune, song ID) ·
+  **Other versions** (when a song has them: its English original, its Tamil translation, or
+  another wording) · **Brightness** · **Rotate screen**. KOReader's own gestures (e.g. a
+  swipe for the light) don't reach a song window, so these two are here.
   Font size: the menu icon at the top left.
 - **Songs** (first in the Christian Songs menu): a page with the search box, **Update** and
   the tabs Favourites · Recent · All · Authors · Books · Albums · Topics (icons; the

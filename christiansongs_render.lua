@@ -1,8 +1,8 @@
 --[[--
 Song layout for the viewer.
 
-    header(song)        small info shown under the title: romanized title, then
-                        "OCS-00176 · JJ 71 · TAC 522 · author"
+    header(song)        the line under the title: the authors
+    details(song)       the rest (other titles, songbooks, tune, ID …), for "Song details"
     render(song, opts)  the lyrics:
         opts.script   "orig" (default) | "rom" | "both"   which lines to show
         opts.repeats  true (default): repeated parts in full; false: the chorus sung again
@@ -35,19 +35,32 @@ function M.short_book(b)
     return table.concat(t) .. " " .. no
 end
 
+-- The line under the title: the authors only ("" when none are known).
 function M.header(song)
-    local lines = {}
-    if song.title_rom and song.title_rom ~= song.title then lines[#lines + 1] = song.title_rom end
-    local info = { song.id }
-    for _, b in ipairs(song.books or {}) do
-        local s = M.short_book(b)
-        if s then info[#info + 1] = s end
+    local names = {}
+    for _, a in ipairs(song.authors or {}) do names[#names + 1] = (a:gsub(" %(.*$", "")) end
+    return table.concat(names, ", ")
+end
+
+-- Everything else we know about the song, for "Song details": a line per fact.
+function M.details(song, labels)
+    labels = labels or {}
+    local out = {}
+    local function add(label, v)
+        if type(v) == "table" then v = #v > 0 and table.concat(v, "\n") or nil end
+        if v and v ~= "" then out[#out + 1] = (labels[label] or label) .. "\n" .. v .. "\n" end
     end
-    for _, k in ipairs({ "authors", "artists" }) do
-        for _, a in ipairs(song[k] or {}) do info[#info + 1] = (a:gsub(" %(.*$", "")) end
-    end
-    lines[#lines + 1] = table.concat(info, " · ")
-    return table.concat(lines, "\n")
+    add("Title", song.title_rom and song.title_rom ~= song.title and (song.title .. "\n" .. song.title_rom) or song.title)
+    add("Also known as", song.aka)
+    add("Written by", song.authors)
+    add("Translated by", song.translators)
+    add("Sung by", song.artists)
+    add("Songbooks", song.books)
+    add("Tune", song.tune)
+    add("Scripture", song.scripture)
+    if song.copyright then add("Copyright", "© " .. song.copyright:gsub("^©%s*", "")) end
+    add("Song ID", song.id)
+    return (table.concat(out, "\n"):gsub("\n+$", ""))
 end
 
 function M.render(song, opts)

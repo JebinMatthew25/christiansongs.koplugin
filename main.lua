@@ -9,7 +9,10 @@ hand) is unpacked into store/, which christiansongs_store.lua builds from songs.
 --]]--
 
 local DataStorage = require("datastorage")
+local ButtonDialog = require("ui/widget/buttondialog")
+local Device = require("device")
 local Dispatcher = require("dispatcher")
+local Event = require("ui/event")
 local InfoMessage = require("ui/widget/infomessage")
 local InputDialog = require("ui/widget/inputdialog")
 local Menu = require("ui/widget/menu")
@@ -718,13 +721,6 @@ function ChristianSongs:showSong(id)
             end,
         })
     end
-    if song.related then
-        table.insert(buttons, {
-            id = "related",
-            text = _("Other versions"),
-            callback = function() self:showRelated(song, viewer_ref) end,
-        })
-    end
     if has_repeat then
         table.insert(buttons, {
             id = "repeats",
@@ -736,14 +732,20 @@ function ChristianSongs:showSong(id)
         })
     end
     table.insert(buttons, {
+        id = "more",
+        text = _("More"),
+        callback = function() self:showMore(song, viewer_ref) end,
+    })
+    table.insert(buttons, {
         id = "close",
         text = _("Close"),
         callback = function() UIManager:close(self.viewer) end,
     })
+    local header = SongRender.header(song)
     local viewer = SongViewer:new{
-        title = song.title,
+        title = (script == "rom" and song.title_rom) or song.title,
         title_multilines = true,
-        subtitle = SongRender.header(song),
+        subtitle = header ~= "" and header or nil,
         text = SongRender.render(song, {
             script = script, repeats = repeats, meaning = self:opt("show_meaning", true), glossary_title = _("Word meanings"),
         }),
@@ -765,6 +767,42 @@ function ChristianSongs:showSong(id)
         end
     end
     UIManager:show(viewer)
+end
+
+-- The "More" button: song details, other versions, and the screen (brightness, rotation),
+-- since the reader's own gestures do not reach a window on top of it.
+function ChristianSongs:showMore(song, viewer_ref)
+    local dialog
+    local function item(text, fn) return { { text = text, callback = function() UIManager:close(dialog); fn() end } } end
+    local rows = {
+        item(_("Song details"), function()
+            UIManager:show(TextViewer:new{ title = song.title, text = SongRender.details(song, {
+                ["Title"] = _("Title"), ["Also known as"] = _("Also known as"), ["Written by"] = _("Written by"),
+                ["Translated by"] = _("Translated by"), ["Sung by"] = _("Sung by"), ["Songbooks"] = _("Songbooks"),
+                ["Tune"] = _("Tune"), ["Scripture"] = _("Scripture"), ["Copyright"] = _("Copyright"), ["Song ID"] = _("Song ID"),
+            }), justified = false })
+        end),
+    }
+    if song.related then rows[#rows + 1] = item(_("Other versions"), function() self:showRelated(song, viewer_ref) end) end
+    if Device:hasFrontlight() then rows[#rows + 1] = item(_("Brightness"), function() Device:showLightDialog() end) end
+    rows[#rows + 1] = item(_("Rotate screen"), function() self:rotate(song.id) end)
+    dialog = ButtonDialog:new{ buttons = rows }
+    UIManager:show(dialog)
+end
+
+-- Rotate by 90° as KOReader's own gesture does, then lay our windows out again.
+function ChristianSongs:rotate(id)
+    if self.viewer then UIManager:close(self.viewer) end
+    local page_open = self.page ~= nil
+    if page_open then UIManager:close(self.page); self.page = nil end
+    self.ui:handleEvent(Event:new("IterateRotation"))
+    UIManager:nextTick(function()
+        if page_open then
+            local st = self.page_state or {}
+            self:showPage(st.tab, st.query, st.group)
+        end
+        if id then self:showSong(id) end
+    end)
 end
 
 local LANG_NAMES = { ta = "தமிழ்", en = "English" }
