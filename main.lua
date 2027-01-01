@@ -9,7 +9,6 @@ hand) is unpacked into store/, which christiansongs_store.lua builds from songs.
 --]]--
 
 local DataStorage = require("datastorage")
-local ButtonDialog = require("ui/widget/buttondialog")
 local Device = require("device")
 local Dispatcher = require("dispatcher")
 local Event = require("ui/event")
@@ -33,19 +32,39 @@ local Page = require("christiansongs_page")
 local Sync = require("christiansongs_sync")
 
 -- The song viewer: KOReader's TextViewer, plus a small subtitle under the title
--- (TextViewer does not pass one to its title bar). Kept across re-inits, e.g. when
--- the font size changes.
+-- (TextViewer does not pass one to its title bar), an "i" at the right of the title
+-- (song details; the Close button is below), and the screen's light and rotation in
+-- the menu at the top left, beside the font size: KOReader's own gestures do not reach
+-- a window on top of the reader. Kept across re-inits, e.g. when the font size changes.
+local ButtonDialog = require("ui/widget/buttondialog")
 local TitleBar = require("ui/widget/titlebar")
-local SongViewer = TextViewer:extend{ subtitle = nil }
+local SongViewer = TextViewer:extend{ subtitle = nil, on_info = nil, extra_menu = nil }
 function SongViewer:init(reinit)
-    local orig_new, subtitle = TitleBar.new, self.subtitle
+    local orig_new, viewer = TitleBar.new, self
     TitleBar.new = function(cls, o)
-        o.subtitle = subtitle
+        o.subtitle = viewer.subtitle
         o.subtitle_multilines = true
+        if viewer.on_info then
+            o.close_callback = nil
+            o.right_icon = "info"
+            o.right_icon_tap_callback = function() viewer.on_info() end
+        end
         return orig_new(cls, o)
     end
     local ok, err = pcall(TextViewer.init, self, reinit)
     TitleBar.new = orig_new
+    if not ok then error(err) end
+end
+function SongViewer:onShowMenu()
+    local orig_new, viewer = ButtonDialog.new, self
+    local extra = self.extra_menu and self.extra_menu(function() UIManager:close(viewer._menu) end) or {}
+    ButtonDialog.new = function(cls, o)
+        for _i, row in ipairs(extra) do table.insert(o.buttons, row) end
+        viewer._menu = orig_new(cls, o)
+        return viewer._menu
+    end
+    local ok, err = pcall(TextViewer.onShowMenu, self)
+    ButtonDialog.new = orig_new
     if not ok then error(err) end
 end
 
@@ -721,6 +740,13 @@ function ChristianSongs:showSong(id)
             end,
         })
     end
+    if song.related then
+        table.insert(buttons, {
+            id = "related",
+            text = _("Other versions"),
+            callback = function() self:showRelated(song, viewer_ref) end,
+        })
+    end
     if has_repeat then
         table.insert(buttons, {
             id = "repeats",
@@ -732,11 +758,6 @@ function ChristianSongs:showSong(id)
         })
     end
     table.insert(buttons, {
-        id = "more",
-        text = _("More"),
-        callback = function() self:showMore(song, viewer_ref) end,
-    })
-    table.insert(buttons, {
         id = "close",
         text = _("Close"),
         callback = function() UIManager:close(self.viewer) end,
@@ -746,6 +767,8 @@ function ChristianSongs:showSong(id)
         title = (script == "rom" and song.title_rom) or song.title,
         title_multilines = true,
         subtitle = header ~= "" and header or nil,
+        on_info = function() self:showDetails(song) end,
+        extra_menu = function(close_menu) return self:screenMenu(song.id, close_menu) end,
         text = SongRender.render(song, {
             script = script, repeats = repeats, meaning = self:opt("show_meaning", true), glossary_title = _("Word meanings"),
         }),
@@ -769,25 +792,24 @@ function ChristianSongs:showSong(id)
     UIManager:show(viewer)
 end
 
--- The "More" button: song details, other versions, and the screen (brightness, rotation),
--- since the reader's own gestures do not reach a window on top of it.
-function ChristianSongs:showMore(song, viewer_ref)
-    local dialog
-    local function item(text, fn) return { { text = text, callback = function() UIManager:close(dialog); fn() end } } end
-    local rows = {
-        item(_("Song details"), function()
-            UIManager:show(TextViewer:new{ title = song.title, text = SongRender.details(song, {
-                ["Title"] = _("Title"), ["Also known as"] = _("Also known as"), ["Written by"] = _("Written by"),
-                ["Translated by"] = _("Translated by"), ["Sung by"] = _("Sung by"), ["Songbooks"] = _("Songbooks"),
-                ["Tune"] = _("Tune"), ["Scripture"] = _("Scripture"), ["Copyright"] = _("Copyright"), ["Song ID"] = _("Song ID"),
-            }), justified = false })
-        end),
-    }
-    if song.related then rows[#rows + 1] = item(_("Other versions"), function() self:showRelated(song, viewer_ref) end) end
-    if Device:hasFrontlight() then rows[#rows + 1] = item(_("Brightness"), function() Device:showLightDialog() end) end
-    rows[#rows + 1] = item(_("Rotate screen"), function() self:rotate(song.id) end)
-    dialog = ButtonDialog:new{ buttons = rows }
-    UIManager:show(dialog)
+function ChristianSongs:showDetails(song)
+    UIManager:show(TextViewer:new{ title = song.title, justified = false, text = SongRender.details(song, {
+        ["Title"] = _("Title"), ["Also known as"] = _("Also known as"), ["Written by"] = _("Written by"),
+        ["Translated by"] = _("Translated by"), ["Sung by"] = _("Sung by"), ["Songbooks"] = _("Songbooks"),
+        ["Tune"] = _("Tune"), ["Scripture"] = _("Scripture"), ["Copyright"] = _("Copyright"), ["Song ID"] = _("Song ID"),
+    }) })
+end
+
+-- Rows for the song's menu (top left), after the font settings.
+function ChristianSongs:screenMenu(id, close_menu)
+    local rows = {}
+    local function row(text, fn)
+        rows[#rows + 1] = { { text = text, align = "left", callback = function()
+            close_menu(); fn() end } }
+    end
+    if Device:hasFrontlight() then row(_("Brightness"), function() Device:showLightDialog() end) end
+    row(_("Rotate screen"), function() self:rotate(id) end)
+    return rows
 end
 
 -- Rotate by 90° as KOReader's own gesture does, then lay our windows out again.
